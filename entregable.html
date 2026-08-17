@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Reporte interactivo del Laboratorio 04: transacciones de Bitcoin Testnet con WDK.">
+  <title>Lab 04 · Transacciones de Bitcoin con WDK</title>
+  <style>
+    :root {
+      --ink: #13201d;
+      --muted: #66736f;
+      --paper: #f4f1e8;
+      --paper-deep: #e9e4d8;
+      --card: rgba(255, 255, 255, .76);
+      --line: rgba(19, 32, 29, .13);
+      --green: #0b5e4d;
+      --green-soft: #d5e9e1;
+      --orange: #f7931a;
+      --orange-deep: #c66606;
+      --orange-soft: #ffdfb3;
+      --blue: #376f87;
+      --shadow: 0 18px 55px rgba(32, 45, 41, .11);
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 88px;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 2%, rgba(247, 147, 26, .17), transparent 28rem),
+        radial-gradient(circle at 94% 24%, rgba(11, 94, 77, .14), transparent 32rem),
+        var(--paper);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .22;
+      background-image: radial-gradient(rgba(19, 32, 29, .23) .55px, transparent .55px);
+      background-size: 7px 7px;
+      z-index: -1;
+    }
+
+    a { color: inherit; }
+    button { font: inherit; }
+
+    .shell {
+      width: min(1180px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid rgba(19, 32, 29, .08);
+      background: rgba(244, 241, 232, .84);
+      backdrop-filter: blur(18px);
+    }
+
+    .nav {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      font-weight: 800;
+      letter-spacing: -.03em;
+    }
+
+    .brand-mark {
+      width: 38px;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      color: white;
+      border-radius: 12px;
+      background: var(--orange);
+      box-shadow: 0 8px 22px rgba(247, 147, 26, .28);
+      font-family: Georgia, serif;
+      font-size: 23px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: .9rem;
+      font-weight: 650;
+      transition: color .2s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible { color: var(--green); }
+
+    .hero {
+      min-height: 690px;
+      display: grid;
+      grid-template-columns: 1.08fr .92fr;
+      align-items: center;
+      gap: clamp(38px, 7vw, 90px);
+      padding-block: 88px 74px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 22px;
+      color: var(--green);
+      font-size: .79rem;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 28px;
+      height: 2px;
+      background: var(--orange);
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    h1 {
+      max-width: 720px;
+      margin-bottom: 24px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(3.5rem, 7.7vw, 6.8rem);
+      font-weight: 500;
+      line-height: .91;
+      letter-spacing: -.065em;
+    }
+
+    h1 span {
+      display: block;
+      color: var(--orange-deep);
+      font-style: italic;
+    }
+
+    .hero-copy {
+      max-width: 650px;
+      margin-bottom: 30px;
+      color: #46544f;
+      font-size: clamp(1rem, 1.7vw, 1.17rem);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .button {
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 0 20px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: .9rem;
+      font-weight: 760;
+      transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+
+    .button:hover { transform: translateY(-2px); }
+    .button:focus-visible { outline: 3px solid rgba(247, 147, 26, .35); outline-offset: 3px; }
+    .button-primary { color: white; background: var(--green); box-shadow: 0 9px 24px rgba(11, 94, 77, .23); }
+    .button-secondary { color: var(--ink); border-color: var(--line); background: rgba(255,255,255,.55); }
+
+    .live-card {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(26px, 4vw, 42px);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 34px;
+      color: white;
+      background: #112d27;
+      box-shadow: 0 28px 80px rgba(16, 44, 37, .24);
+    }
+
+    .live-card::before {
+      content: "₿";
+      position: absolute;
+      right: -18px;
+      top: -68px;
+      color: rgba(255,255,255,.055);
+      font-family: Georgia, serif;
+      font-size: 230px;
+      line-height: 1;
+      transform: rotate(9deg);
+    }
+
+    .card-top,
+    .status-line,
+    .mini-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .network-badge {
+      padding: 6px 10px;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 99px;
+      color: #d8ebe5;
+      font-size: .72rem;
+      font-weight: 750;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    .status-line {
+      align-items: flex-end;
+      margin: 60px 0 30px;
+    }
+
+    .status-label { color: #9dbab2; font-size: .82rem; }
+
+    .status-value {
+      margin-top: 3px;
+      font-family: Georgia, serif;
+      font-size: clamp(2rem, 4vw, 3.3rem);
+      line-height: 1;
+    }
+
+    .pulse {
+      width: 11px;
+      height: 11px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #ffc05e;
+      box-shadow: 0 0 0 8px rgba(255, 192, 94, .12);
+      animation: pulse 2s infinite;
+    }
+
+    .pulse.confirmed { background: #79d9af; box-shadow: 0 0 0 8px rgba(121,217,175,.12); animation: none; }
+
+    @keyframes pulse {
+      50% { box-shadow: 0 0 0 13px rgba(255, 192, 94, 0); }
+    }
+
+    .mini-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border-top: 1px solid rgba(255,255,255,.12);
+      border-bottom: 1px solid rgba(255,255,255,.12);
+    }
+
+    .mini-stat { padding: 18px 0; }
+    .mini-stat + .mini-stat { padding-left: 22px; border-left: 1px solid rgba(255,255,255,.12); }
+    .mini-stat small { display: block; color: #89aaa1; font-size: .73rem; }
+    .mini-stat strong { font-size: 1.04rem; }
+
+    .refresh-status {
+      margin-top: 24px;
+      padding: 0;
+      border: 0;
+      color: #c4dbd4;
+      background: transparent;
+      cursor: pointer;
+      font-size: .8rem;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .refresh-status:hover { color: white; }
+
+    .section { padding-block: 96px; }
+    .section-compact { padding-block: 65px; }
+    .section-dark { color: white; background: #12251f; }
+
+    .section-heading {
+      display: grid;
+      grid-template-columns: .72fr 1.28fr;
+      gap: 30px;
+      align-items: end;
+      margin-bottom: 46px;
+    }
+
+    .kicker {
+      color: var(--orange-deep);
+      font-size: .77rem;
+      font-weight: 850;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin-bottom: 0;
+      font-family: Georgia, serif;
+      font-size: clamp(2.3rem, 5vw, 4.3rem);
+      font-weight: 500;
+      line-height: 1.02;
+      letter-spacing: -.045em;
+    }
+
+    .section-heading p {
+      max-width: 610px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.04rem;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .metric {
+      position: relative;
+      overflow: hidden;
+      min-height: 190px;
+      padding: 25px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: 0 12px 32px rgba(30, 41, 38, .05);
+    }
+
+    .metric::after {
+      content: "";
+      position: absolute;
+      left: 25px;
+      bottom: 20px;
+      width: 34px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--orange);
+    }
+
+    .metric:nth-child(2)::after { background: var(--green); }
+    .metric:nth-child(3)::after { background: var(--blue); }
+    .metric:nth-child(4)::after { background: #8c6a98; }
+    .metric-label { color: var(--muted); font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+    .metric-value { display: block; margin-top: 22px; font-family: Georgia, serif; font-size: clamp(1.7rem, 3vw, 2.45rem); line-height: 1; letter-spacing: -.035em; }
+    .metric-unit { color: var(--muted); font-size: .76rem; }
+
+    .architecture {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      gap: 16px;
+      align-items: center;
+      margin-top: 52px;
+    }
+
+    .arch-node {
+      min-height: 145px;
+      padding: 25px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255,255,255,.64);
+    }
+
+    .arch-icon {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      color: white;
+      background: var(--green);
+      font-weight: 900;
+    }
+
+    .arch-node:nth-child(3) .arch-icon { background: var(--blue); }
+    .arch-node:nth-child(5) .arch-icon { color: var(--ink); background: var(--orange); }
+    .arch-node strong { display: block; margin-top: 18px; }
+    .arch-node span { color: var(--muted); font-size: .8rem; }
+    .arch-arrow { color: var(--orange-deep); font-size: 1.55rem; font-weight: 900; }
+
+    .process-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .step-button {
+      display: grid;
+      grid-template-columns: 43px 1fr auto;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      padding: 14px;
+      border: 1px solid transparent;
+      border-radius: 17px;
+      color: #c7d6d1;
+      text-align: left;
+      background: transparent;
+      cursor: pointer;
+      transition: background .2s ease, border-color .2s ease, transform .2s ease;
+    }
+
+    .step-button:hover { transform: translateX(3px); background: rgba(255,255,255,.05); }
+    .step-button.active { color: white; border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.08); }
+    .step-number { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 14px; color: #18352d; background: #a8cabf; font-weight: 850; }
+    .step-button.active .step-number { background: var(--orange); }
+    .step-name strong, .step-name small { display: block; }
+    .step-name small { color: #799a90; }
+    .step-check { color: #8ed5b6; }
+
+    .step-panel {
+      min-height: 455px;
+      padding: clamp(30px, 5vw, 58px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 28px;
+      background: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.025));
+    }
+
+    .step-panel h3 { margin-bottom: 16px; font-family: Georgia, serif; font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 500; line-height: 1.04; }
+    .step-panel p { max-width: 690px; color: #a9bdb7; }
+    .step-panel code { color: #ffd293; }
+
+    .panel-data {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 35px;
+    }
+
+    .data-chip {
+      padding: 15px 17px;
+      border-radius: 15px;
+      color: #dce8e4;
+      background: rgba(0,0,0,.18);
+    }
+
+    .data-chip small { display: block; color: #7fa096; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; }
+    .data-chip strong { font-size: .9rem; overflow-wrap: anywhere; }
+
+    .transaction-board {
+      padding: clamp(24px, 5vw, 52px);
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background: rgba(255,255,255,.66);
+      box-shadow: var(--shadow);
+    }
+
+    .tx-flow {
+      display: grid;
+      grid-template-columns: minmax(0, .9fr) 72px minmax(0, 1.1fr);
+      gap: 20px;
+      align-items: center;
+    }
+
+    .tx-box {
+      min-height: 185px;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: white;
+    }
+
+    .tx-box.input { border-top: 5px solid var(--orange); }
+    .tx-box.outputs { border-top: 5px solid var(--green); }
+    .tx-box-label { display: block; margin-bottom: 20px; color: var(--muted); font-size: .73rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+    .tx-amount { font-family: Georgia, serif; font-size: clamp(2rem, 4vw, 3rem); line-height: 1; }
+    .tx-unit { color: var(--muted); font-size: .75rem; }
+    .flow-arrow { display: grid; place-items: center; color: var(--orange-deep); font-size: 2rem; }
+
+    .output-row { display: flex; justify-content: space-between; gap: 15px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+    .output-row:last-child { border-bottom: 0; }
+    .output-row span { color: var(--muted); }
+    .output-row strong { white-space: nowrap; }
+
+    .distribution {
+      height: 28px;
+      display: flex;
+      overflow: hidden;
+      margin-top: 34px;
+      border-radius: 999px;
+      background: var(--paper-deep);
+    }
+
+    .bar-change { width: 92.992%; background: var(--green); }
+    .bar-send { width: 6.913%; background: var(--orange); }
+    .bar-fee { width: .095%; min-width: 4px; background: #b97eae; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 15px; color: var(--muted); font-size: .76rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+    .legend span:nth-child(2) i { background: var(--orange); }
+    .legend span:nth-child(3) i { background: #b97eae; }
+
+    .equation {
+      margin-top: 34px;
+      padding: 20px;
+      border-radius: 17px;
+      color: #31504a;
+      text-align: center;
+      background: var(--green-soft);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-weight: 750;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .wallet-card {
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 25px;
+      background: rgba(255,255,255,.68);
+    }
+
+    .wallet-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; margin-bottom: 27px; }
+    .wallet-role { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .wallet-balance { margin-top: 4px; font-family: Georgia, serif; font-size: 2.2rem; line-height: 1; }
+    .utxo-pill { padding: 6px 10px; border-radius: 99px; color: var(--green); background: var(--green-soft); font-size: .72rem; font-weight: 800; }
+
+    .address-box,
+    .hash-box {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(19,32,29,.055);
+    }
+
+    .address-box code,
+    .hash-box code { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #3f504b; font-size: .76rem; white-space: nowrap; }
+
+    .copy-button {
+      padding: 6px 9px;
+      border: 0;
+      border-radius: 8px;
+      color: var(--green);
+      background: white;
+      cursor: pointer;
+      font-size: .7rem;
+      font-weight: 800;
+    }
+
+    .utxo-details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 15px; }
+    .utxo-details div { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+    .utxo-details small { display: block; color: var(--muted); font-size: .68rem; }
+    .utxo-details strong { font-size: .82rem; }
+
+    .tx-record {
+      margin-top: 18px;
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 25px;
+      background: #fffaf0;
+    }
+
+    .tx-record-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+    .tx-record-head h3 { margin: 0; font-family: Georgia, serif; font-size: 1.55rem; font-weight: 500; }
+    .external-link { color: var(--orange-deep); font-size: .8rem; font-weight: 800; text-underline-offset: 4px; }
+
+    .code-wrap {
+      overflow: hidden;
+      border-radius: 26px;
+      background: #17221f;
+      box-shadow: var(--shadow);
+    }
+
+    .code-tabs { display: flex; gap: 3px; padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .code-tab { padding: 8px 13px; border: 0; border-radius: 10px; color: #809891; background: transparent; cursor: pointer; font-size: .77rem; font-weight: 750; }
+    .code-tab.active { color: white; background: rgba(255,255,255,.09); }
+    pre { min-height: 260px; margin: 0; padding: clamp(24px, 5vw, 42px); overflow: auto; color: #dce7e3; font: .87rem/1.8 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .code-key { color: #ffbd65; }
+    .code-string { color: #98d6bd; }
+    .code-number { color: #b7c9ff; }
+    .code-comment { color: #728a83; }
+
+    .conclusions {
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 18px;
+    }
+
+    .conclusion-main,
+    .conclusion-list {
+      padding: clamp(28px, 5vw, 48px);
+      border-radius: 28px;
+    }
+
+    .conclusion-main { color: white; background: var(--green); }
+    .conclusion-main h2 { margin-bottom: 24px; }
+    .conclusion-main p { margin-bottom: 0; color: #c7dfd8; }
+    .conclusion-list { border: 1px solid var(--line); background: rgba(255,255,255,.67); }
+    .finding { display: grid; grid-template-columns: 34px 1fr; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+    .finding:last-child { border-bottom: 0; }
+    .finding-index { color: var(--orange-deep); font-family: Georgia, serif; font-size: 1.3rem; }
+    .finding p { margin: 0; color: var(--muted); font-size: .9rem; }
+    .finding strong { display: block; margin-bottom: 4px; color: var(--ink); }
+
+    footer { padding: 42px 0 55px; color: var(--muted); }
+    .footer-row { display: flex; justify-content: space-between; gap: 20px; padding-top: 26px; border-top: 1px solid var(--line); font-size: .8rem; }
+
+    .reveal { opacity: 0; transform: translateY(20px); transition: opacity .6s ease, transform .6s ease; }
+    .reveal.visible { opacity: 1; transform: none; }
+
+    @media (max-width: 900px) {
+      .hero { min-height: 0; grid-template-columns: 1fr; padding-top: 65px; }
+      .live-card { max-width: 640px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .process-layout, .conclusions { grid-template-columns: 1fr; }
+      .step-list { display: grid; grid-template-columns: repeat(5, 1fr); }
+      .step-button { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 10px; }
+      .step-name small, .step-check { display: none; }
+      .step-name strong { font-size: .72rem; }
+      .architecture { grid-template-columns: 1fr; }
+      .arch-arrow { transform: rotate(90deg); }
+    }
+
+    @media (max-width: 680px) {
+      .shell { width: min(100% - 24px, 1180px); }
+      .nav { min-height: 64px; }
+      .nav-links a:not(:last-child) { display: none; }
+      .hero { padding-block: 50px 65px; }
+      h1 { font-size: clamp(3.15rem, 17vw, 5.2rem); }
+      .section { padding-block: 72px; }
+      .section-heading { grid-template-columns: 1fr; align-items: start; }
+      .metrics, .results-grid { grid-template-columns: 1fr; }
+      .metric { min-height: 160px; }
+      .step-list { grid-template-columns: repeat(5, minmax(54px, 1fr)); overflow-x: auto; }
+      .step-name { display: none; }
+      .step-panel { min-height: 500px; }
+      .panel-data { grid-template-columns: 1fr; }
+      .tx-flow { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); }
+      .utxo-details { grid-template-columns: 1fr; }
+      .tx-record-head, .footer-row { align-items: flex-start; flex-direction: column; }
+      .code-tabs { overflow-x: auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav shell" aria-label="Navegación principal">
+      <a class="brand" href="#inicio"><span class="brand-mark">₿</span><span>LAB / 04</span></a>
+      <div class="nav-links">
+        <a href="#arquitectura">Arquitectura</a>
+        <a href="#proceso">Proceso</a>
+        <a href="#resultados">Resultados</a>
+        <a href="#codigo">Implementación</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero shell" id="inicio">
+      <div>
+        <p class="eyebrow">Bitcoin Testnet · Wallet Development Kit</p>
+        <h1>Transacciones de <span>Bitcoin con WDK</span></h1>
+        <p class="hero-copy">Automatización del ciclo completo de una transacción: generación de billeteras, detección de UTXOs, selección de un monto aleatorio, firma, difusión y verificación del nuevo estado financiero.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#proceso">Explorar el proceso <span aria-hidden="true">↓</span></a>
+          <a class="button button-secondary" href="https://blockstream.info/testnet/tx/c8cced85bc3fb1651dc290b2fd1af13e3bb70787e32048ed41094fba0683e0ae" target="_blank" rel="noreferrer">Ver en el explorador <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+
+      <aside class="live-card" aria-label="Estado de la transacción">
+        <div class="card-top">
+          <span class="network-badge">Red Testnet</span>
+          <span class="pulse" id="status-dot" aria-hidden="true"></span>
+        </div>
+        <div class="status-line">
+          <div>
+            <div class="status-label">Estado de la transacción</div>
+            <div class="status-value" id="main-status">En mempool</div>
+          </div>
+        </div>
+        <div class="mini-grid">
+          <div class="mini-stat"><small>Confirmaciones</small><strong id="lab-confirmations">0</strong></div>
+          <div class="mini-stat"><small>Comisión</small><strong>141 sats</strong></div>
+        </div>
+        <button class="refresh-status" id="refresh-status" type="button">Actualizar estado en la red</button>
+      </aside>
+    </section>
+
+    <section class="section-compact shell reveal" aria-label="Resumen numérico">
+      <div class="metrics">
+        <article class="metric"><span class="metric-label">UTXO inicial</span><strong class="metric-value count" data-value="150288">150,288</strong><span class="metric-unit">satoshis disponibles</span></article>
+        <article class="metric"><span class="metric-label">Monto enviado</span><strong class="metric-value count" data-value="10390">10,390</strong><span class="metric-unit">satoshis al receptor</span></article>
+        <article class="metric"><span class="metric-label">Cambio</span><strong class="metric-value count" data-value="139757">139,757</strong><span class="metric-unit">satoshis al emisor</span></article>
+        <article class="metric"><span class="metric-label">Costo de red</span><strong class="metric-value count" data-value="141">141</strong><span class="metric-unit">satoshis · 1 sat/vB</span></article>
+      </div>
+    </section>
+
+    <section class="section shell" id="arquitectura">
+      <div class="section-heading reveal">
+        <div><span class="kicker">01 · Arquitectura</span><h2>Tres capas, un flujo verificable</h2></div>
+        <p>WDK administra las claves y construye la transacción; Blockbook conecta el script con la cadena; Bitcoin Testnet registra públicamente cada movimiento sin utilizar fondos reales.</p>
+      </div>
+      <div class="architecture reveal">
+        <article class="arch-node"><span class="arch-icon">W</span><div><strong>WDK</strong><span>Billeteras BIP-84, firma y construcción</span></div></article>
+        <span class="arch-arrow" aria-hidden="true">→</span>
+        <article class="arch-node"><span class="arch-icon">H</span><div><strong>Blockbook HTTPS</strong><span>Consulta de saldo, UTXOs y difusión</span></div></article>
+        <span class="arch-arrow" aria-hidden="true">→</span>
+        <article class="arch-node"><span class="arch-icon">₿</span><div><strong>Bitcoin Testnet</strong><span>Mempool, bloques y confirmaciones</span></div></article>
+      </div>
+    </section>
+
+    <section class="section section-dark" id="proceso">
+      <div class="shell">
+        <div class="section-heading reveal">
+          <div><span class="kicker">02 · Proceso</span><h2>De una semilla a la cadena</h2></div>
+          <p style="color:#9db3ac">Cada etapa transforma información local en un registro público verificable. Selecciona una fase para consultar su función y los datos obtenidos.</p>
+        </div>
+        <div class="process-layout reveal">
+          <div class="step-list" role="tablist" aria-label="Etapas del laboratorio">
+            <button class="step-button active" type="button" role="tab" aria-selected="true" data-step="0"><span class="step-number">1</span><span class="step-name"><strong>Generar</strong><small>Billetera emisora</small></span><span class="step-check">✓</span></button>
+            <button class="step-button" type="button" role="tab" aria-selected="false" data-step="1"><span class="step-number">2</span><span class="step-name"><strong>Financiar</strong><small>UTXO del faucet</small></span><span class="step-check">✓</span></button>
+            <button class="step-button" type="button" role="tab" aria-selected="false" data-step="2"><span class="step-number">3</span><span class="step-name"><strong>Cotizar</strong><small>Monto y comisión</small></span><span class="step-check">✓</span></button>
+            <button class="step-button" type="button" role="tab" aria-selected="false" data-step="3"><span class="step-number">4</span><span class="step-name"><strong>Enviar</strong><small>Firma y difusión</small></span><span class="step-check">✓</span></button>
+            <button class="step-button" type="button" role="tab" aria-selected="false" data-step="4"><span class="step-number">5</span><span class="step-name"><strong>Verificar</strong><small>Nuevos UTXOs</small></span><span class="step-check">✓</span></button>
+          </div>
+          <article class="step-panel" id="step-panel" role="tabpanel" aria-live="polite"></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell" aria-labelledby="anatomia-title">
+      <div class="section-heading reveal">
+        <div><span class="kicker">03 · Anatomía</span><h2 id="anatomia-title">Una entrada, tres destinos</h2></div>
+        <p>Bitcoin consume por completo el UTXO seleccionado. El valor que no se envía al receptor regresa a una dirección controlada por el emisor como una nueva salida de cambio.</p>
+      </div>
+      <div class="transaction-board reveal">
+        <div class="tx-flow">
+          <div class="tx-box input"><span class="tx-box-label">Entrada consumida</span><strong class="tx-amount">150,288</strong><span class="tx-unit"> satoshis</span><p style="margin:18px 0 0;color:var(--muted);font-size:.82rem">UTXO del faucet · vout 1</p></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="tx-box outputs"><span class="tx-box-label">Distribución de salidas</span><div class="output-row"><span>Receptor</span><strong>10,390 sats</strong></div><div class="output-row"><span>Cambio</span><strong>139,757 sats</strong></div><div class="output-row"><span>Minería</span><strong>141 sats</strong></div></div>
+        </div>
+        <div class="distribution" aria-label="Distribución proporcional de los fondos"><span class="bar-change" title="Cambio: 139,757 sats"></span><span class="bar-send" title="Envío: 10,390 sats"></span><span class="bar-fee" title="Comisión: 141 sats"></span></div>
+        <div class="legend"><span><i></i>Cambio · 92.99%</span><span><i></i>Envío · 6.91%</span><span><i></i>Comisión · 0.09%</span></div>
+        <div class="equation">150,288 = 10,390 + 139,757 + 141 satoshis</div>
+      </div>
+    </section>
+
+    <section class="section shell" id="resultados">
+      <div class="section-heading reveal">
+        <div><span class="kicker">04 · Resultados</span><h2>Estado final de las billeteras</h2></div>
+        <p>La transacción creó dos nuevos UTXOs: uno para el receptor y otro que devuelve el cambio al emisor. Ambos comparten el mismo TXID y se distinguen por su índice de salida.</p>
+      </div>
+      <div class="results-grid reveal">
+        <article class="wallet-card">
+          <div class="wallet-head"><div><span class="wallet-role">Billetera emisora</span><div class="wallet-balance">139,757 <small style="font:inherit;font-size:.42em;color:var(--muted)">sats</small></div></div><span class="utxo-pill">UTXO #1</span></div>
+          <div class="address-box"><code>tb1qkuaasm683apr9z5ard4lae5swcmey7zgjzscth</code><button class="copy-button" data-copy="tb1qkuaasm683apr9z5ard4lae5swcmey7zgjzscth" type="button">Copiar</button></div>
+          <div class="utxo-details"><div><small>vout</small><strong>1</strong></div><div><small>valor</small><strong>139,757</strong></div><div><small>altura inicial</small><strong>0</strong></div></div>
+        </article>
+        <article class="wallet-card">
+          <div class="wallet-head"><div><span class="wallet-role">Billetera receptora</span><div class="wallet-balance">10,390 <small style="font:inherit;font-size:.42em;color:var(--muted)">sats</small></div></div><span class="utxo-pill">UTXO #1</span></div>
+          <div class="address-box"><code>tb1qhaldyp8j5xp5m03ene58pwucgjsfcjd304gq0h</code><button class="copy-button" data-copy="tb1qhaldyp8j5xp5m03ene58pwucgjsfcjd304gq0h" type="button">Copiar</button></div>
+          <div class="utxo-details"><div><small>vout</small><strong>0</strong></div><div><small>valor</small><strong>10,390</strong></div><div><small>altura inicial</small><strong>0</strong></div></div>
+        </article>
+      </div>
+      <article class="tx-record reveal">
+        <div class="tx-record-head"><h3>Registro de la transacción</h3><a class="external-link" href="https://blockstream.info/testnet/tx/c8cced85bc3fb1651dc290b2fd1af13e3bb70787e32048ed41094fba0683e0ae" target="_blank" rel="noreferrer">Abrir en Blockstream ↗</a></div>
+        <div class="hash-box"><code>c8cced85bc3fb1651dc290b2fd1af13e3bb70787e32048ed41094fba0683e0ae</code><button class="copy-button" data-copy="c8cced85bc3fb1651dc290b2fd1af13e3bb70787e32048ed41094fba0683e0ae" type="button">Copiar TXID</button></div>
+      </article>
+    </section>
+
+    <section class="section shell" id="codigo">
+      <div class="section-heading reveal">
+        <div><span class="kicker">05 · Implementación</span><h2>Las operaciones esenciales</h2></div>
+        <p>La implementación utiliza cantidades enteras con <code>bigint</code>, direcciones Native SegWit BIP-84 y una tarifa explícita de 1 sat/vB para construir una transacción reproducible en Testnet.</p>
+      </div>
+      <div class="code-wrap reveal">
+        <div class="code-tabs" role="tablist" aria-label="Fragmentos de implementación">
+          <button class="code-tab active" type="button" data-code="wallet">Billeteras</button>
+          <button class="code-tab" type="button" data-code="utxos">UTXOs</button>
+          <button class="code-tab" type="button" data-code="send">Transacción</button>
+          <button class="code-tab" type="button" data-code="result">Resultado</button>
+        </div>
+        <pre id="code-panel" aria-live="polite"></pre>
+      </div>
+    </section>
+
+    <section class="section shell">
+      <div class="conclusions reveal">
+        <article class="conclusion-main"><span class="kicker" style="color:#ffbd65">06 · Conclusión</span><h2>El ciclo quedó automatizado de extremo a extremo.</h2><p>El laboratorio demostró que WDK puede administrar una billetera Bitcoin, identificar fondos disponibles, construir una transferencia válida y reflejar el resultado mediante nuevos UTXOs verificables públicamente.</p></article>
+        <article class="conclusion-list">
+          <div class="finding"><span class="finding-index">01</span><p><strong>Conservación del valor</strong>La suma de receptor, cambio y comisión coincide exactamente con el UTXO consumido.</p></div>
+          <div class="finding"><span class="finding-index">02</span><p><strong>Separación de responsabilidades</strong>WDK gestiona la billetera y Blockbook proporciona acceso a la red Bitcoin Testnet.</p></div>
+          <div class="finding"><span class="finding-index">03</span><p><strong>Trazabilidad</strong>El TXID permite auditar entradas, salidas, valores y confirmaciones desde un explorador público.</p></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="shell footer-row"><span>Laboratorio 04 · Transacciones de Bitcoin con WDK</span><span>Bitcoin Testnet · 2026</span></div>
+  </footer>
+
+  <script>
+    const steps = [
+      {
+        eyebrow: "Etapa 01",
+        title: "Generación de la billetera emisora",
+        text: "WDK genera una frase semilla BIP-39 de 12 palabras. A partir de ella, WalletManagerBtc deriva la cuenta 0 y una dirección Native SegWit mediante BIP-84.",
+        data: [["Red", "Bitcoin Testnet"], ["Derivación", "BIP-84"], ["Formato", "Native SegWit"], ["Prefijo", "tb1q"]]
+      },
+      {
+        eyebrow: "Etapa 02",
+        title: "Financiación y detección del UTXO",
+        text: "El faucet envía fondos Testnet a la dirección emisora. El script consulta periódicamente Blockbook hasta detectar una salida no gastada disponible para construir la transacción.",
+        data: [["Valor recibido", "150,288 sats"], ["vout", "1"], ["Altura inicial", "0 · mempool"], ["UTXOs", "1 disponible"]]
+      },
+      {
+        eyebrow: "Etapa 03",
+        title: "Selección de monto y cotización",
+        text: "Se genera un monto pseudoaleatorio dentro del intervalo permitido y se solicita a WDK una cotización. La tarifa explícita evita variaciones del estimador en una red de pruebas.",
+        data: [["Intervalo", "10,000–30,000 sats"], ["Monto elegido", "10,390 sats"], ["Tarifa", "1 sat/vB"], ["Comisión", "141 sats"]]
+      },
+      {
+        eyebrow: "Etapa 04",
+        title: "Firma y difusión",
+        text: "WDK selecciona el UTXO, crea las salidas del receptor y del cambio, firma la transacción con la clave derivada de la semilla y la transmite a Bitcoin Testnet mediante Blockbook.",
+        data: [["Entradas", "1"], ["Salidas", "2"], ["Firma", "SegWit"], ["Estado inicial", "Transmitida"]]
+      },
+      {
+        eyebrow: "Etapa 05",
+        title: "Consulta del estado final",
+        text: "Después de la difusión, el UTXO original desaparece y surgen dos nuevos outputs. El emisor conserva el cambio y el receptor obtiene el monto enviado.",
+        data: [["Emisor", "139,757 sats"], ["Receptor", "10,390 sats"], ["Comisión", "141 sats"], ["Balance total", "150,147 sats"]]
+      }
+    ];
+
+    const codeSamples = {
+      wallet: `<span class="code-comment">// Dos billeteras BIP-84 en Bitcoin Testnet</span>\n<span class="code-key">const</span> senderWallet = <span class="code-key">new</span> WalletManagerBtc(senderSeed, {\n  client,\n  network: <span class="code-string">"testnet"</span>,\n  bip: <span class="code-number">84</span>,\n  transactionMaxFee: <span class="code-number">20_000n</span>\n});\n\n<span class="code-key">const</span> sender = <span class="code-key">await</span> senderWallet.getAccount(<span class="code-number">0</span>);`,
+      utxos: `<span class="code-comment">// Consulta y suma de salidas no gastadas</span>\n<span class="code-key">const</span> utxos = <span class="code-key">await</span> client.listUnspent(senderAddress);\n\n<span class="code-key">const</span> balance = utxos.reduce(\n  (total, utxo) => total + BigInt(utxo.value),\n  <span class="code-number">0n</span>\n);\n\nconsole.log(<span class="code-string">\`Balance disponible: \${balance} satoshis\`</span>);`,
+      send: `<span class="code-comment">// Cotización y transmisión con tarifa controlada</span>\n<span class="code-key">const</span> quote = <span class="code-key">await</span> sender.quoteSendTransaction({\n  to: recipientAddress,\n  value: amount,\n  feeRate: <span class="code-number">1n</span>\n});\n\n<span class="code-key">const</span> result = <span class="code-key">await</span> sender.sendTransaction({\n  to: recipientAddress,\n  value: amount,\n  feeRate: <span class="code-number">1n</span>\n});`,
+      result: `<span class="code-comment">// Nuevo estado de las dos billeteras</span>\n<span class="code-key">const</span> [senderUtxos, recipientUtxos] = <span class="code-key">await</span> Promise.all([\n  client.listUnspent(senderAddress),\n  client.listUnspent(recipientAddress)\n]);\n\nconsole.log(<span class="code-string">"TXID:"</span>, result.hash);\nconsole.log(<span class="code-string">"Fee:"</span>, result.fee.toString());`
+    };
+
+    const panel = document.querySelector("#step-panel");
+    const stepButtons = [...document.querySelectorAll(".step-button")];
+
+    function showStep(index) {
+      const step = steps[index];
+      panel.innerHTML = `<div><span class="kicker">${step.eyebrow}</span><h3>${step.title}</h3><p>${step.text}</p></div><div class="panel-data">${step.data.map(([label, value]) => `<div class="data-chip"><small>${label}</small><strong>${value}</strong></div>`).join("")}</div>`;
+      stepButtons.forEach((button, buttonIndex) => {
+        const active = buttonIndex === index;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-selected", String(active));
+      });
+    }
+
+    stepButtons.forEach(button => button.addEventListener("click", () => showStep(Number(button.dataset.step))));
+    showStep(0);
+
+    const codePanel = document.querySelector("#code-panel");
+    const codeTabs = [...document.querySelectorAll(".code-tab")];
+    function showCode(key) {
+      codePanel.innerHTML = codeSamples[key];
+      codeTabs.forEach(tab => tab.classList.toggle("active", tab.dataset.code === key));
+    }
+    codeTabs.forEach(tab => tab.addEventListener("click", () => showCode(tab.dataset.code)));
+    showCode("wallet");
+
+    document.querySelectorAll("[data-copy]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const original = button.textContent;
+        try {
+          await navigator.clipboard.writeText(button.dataset.copy);
+          button.textContent = "Copiado";
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = button.dataset.copy;
+          document.body.append(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+          button.textContent = "Copiado";
+        }
+        setTimeout(() => { button.textContent = original; }, 1400);
+      });
+    });
+
+    const txid = "c8cced85bc3fb1651dc290b2fd1af13e3bb70787e32048ed41094fba0683e0ae";
+    async function refreshStatus() {
+      const trigger = document.querySelector("#refresh-status");
+      trigger.textContent = "Consultando…";
+      try {
+        const response = await fetch(`https://blockstream.info/testnet/api/tx/${txid}/status`);
+        if (!response.ok) throw new Error("Estado no disponible");
+        const status = await response.json();
+        if (status.confirmed) {
+          document.querySelector("#main-status").textContent = "Confirmada";
+          document.querySelector("#lab-confirmations").textContent = "1+";
+          document.querySelector("#status-dot").classList.add("confirmed");
+        } else {
+          document.querySelector("#main-status").textContent = "En mempool";
+          document.querySelector("#lab-confirmations").textContent = "0";
+        }
+        trigger.textContent = "Estado actualizado";
+      } catch {
+        trigger.textContent = "Sin conexión · volver a consultar";
+      }
+    }
+    document.querySelector("#refresh-status").addEventListener("click", refreshStatus);
+    refreshStatus();
+
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: .12 });
+    document.querySelectorAll(".reveal").forEach(element => observer.observe(element));
+  </script>
+</body>
+</html>
